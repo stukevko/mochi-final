@@ -30,6 +30,9 @@ class AppServiceProvider extends ServiceProvider
         // Technische Einstellungen aus dem Admin (SumUp, Postfach, …) überschreiben die .env —
         // vor dem Start aller Dienste, damit Mailer, Checkout und Admin-Panel sie sehen.
         $this->app->booting(static fn () => \App\Support\RuntimeConfig::apply());
+
+        // SSL erst nach der Einrichtung aktiviert? Dann stellt sich der Shop selbst auf https um.
+        $this->app->booting(static fn () => \App\Support\HttpsAutoSwitch::apply());
     }
 
     /**

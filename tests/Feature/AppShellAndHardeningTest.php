@@ -169,6 +169,34 @@ class AppShellAndHardeningTest extends TestCase
             ->assertDontSee('Event-Laufband');
     }
 
+    public function test_shop_switches_itself_to_https_once_reached_securely(): void
+    {
+        $marker = sys_get_temp_dir().'/mochi-https-seen-'.uniqid();
+        config(['app.force_https' => false, 'app.url' => 'http://shop.example.test', 'session.secure' => false]);
+
+        // Nur http gesehen → nichts ändert sich.
+        \App\Support\HttpsAutoSwitch::apply(false, $marker);
+        $this->assertFalse((bool) config('app.force_https'));
+
+        // Einmal über https erreicht → dauerhaft https, auch für spätere http-Aufrufe.
+        \App\Support\HttpsAutoSwitch::apply(true, $marker);
+        $this->assertTrue((bool) config('app.force_https'));
+        $this->assertTrue((bool) config('session.secure'));
+        $this->assertSame('https://shop.example.test', config('app.url'));
+
+        config(['app.force_https' => false]);
+        \App\Support\HttpsAutoSwitch::apply(false, $marker);
+        $this->assertTrue((bool) config('app.force_https'));
+
+        @unlink($marker);
+        config(['app.force_https' => false, 'session.secure' => false]);
+    }
+
+    public function test_admin_can_request_a_password_reset(): void
+    {
+        $this->get('/admin/password-reset/request')->assertOk();
+    }
+
     public function test_checkout_pages_are_never_cached(): void
     {
         $cacheControl = (string) $this->get('/cart')->headers->get('Cache-Control');

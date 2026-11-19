@@ -61,6 +61,8 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login(Login::class)
+            // „Passwort vergessen?“ auf der Anmeldeseite — ohne das käme man auf Webspace (kein SSH) nicht mehr hinein.
+            ->passwordReset()
             ->profile()
             ->plugins([
                 FilamentPasskeysPlugin::make(),

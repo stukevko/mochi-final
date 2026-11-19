@@ -57,6 +57,18 @@ $behindProxy = isset($_SERVER['HTTP_X_FORWARDED_PROTO']) || isset($_SERVER['HTTP
 $host = preg_replace('/[^A-Za-z0-9.\-:\[\]]/', '', (string) ($_SERVER['HTTP_HOST'] ?? 'localhost'));
 $appUrl = ($https ? 'https' : 'http').'://'.$host;
 
+// Über http geöffnet, obwohl https schon funktioniert? Dann gleich sicher weitermachen.
+if (! $https && $_SERVER['REQUEST_METHOD'] === 'GET' && function_exists('curl_init')) {
+    $probe = curl_init('https://'.$host.'/install.php');
+    curl_setopt_array($probe, [CURLOPT_NOBODY => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => 5]);
+    curl_exec($probe);
+    $probeCode = (int) curl_getinfo($probe, CURLINFO_RESPONSE_CODE);
+    if ($probeCode >= 200 && $probeCode < 400) {
+        header('Location: https://'.$host.'/install.php', true, 302);
+        exit;
+    }
+}
+
 $in = static fn (string $key, string $default = ''): string => trim((string) ($_POST[$key] ?? $default));
 $errors = [];
 
@@ -254,6 +266,10 @@ foreach ($errors as $error) {
 
 $val = static fn (string $key, string $default = ''): string => htmlspecialchars(trim((string) ($_POST[$key] ?? $default)), ENT_QUOTES, 'UTF-8');
 $dbChoice = $in('db', $hasSqlite ? 'sqlite' : 'mysql');
+
+if (! $https) {
+    $body .= '<p class="note"><strong>Hinweis:</strong> Das SSL-Zertifikat (https) ist für diese Domain noch nicht aktiv. Am besten zuerst beim Hoster einschalten und diese Seite dann mit <strong>https://</strong> öffnen. Du kannst auch jetzt einrichten — der Shop stellt sich von selbst auf https um, sobald das Zertifikat läuft. Vorher bitte keine echten Bestellungen annehmen.</p>';
+}
 
 $body .= '<p>Vier kurze Angaben, dann läuft dein Shop unter <strong>'.$e($appUrl).'</strong>.</p>
 <form method="post" autocomplete="off">

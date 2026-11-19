@@ -115,6 +115,25 @@ jobs:
           # Anmeldung im Admin funktioniert (Sitzung, Datenbank, Schreibrechte)
           curl -s $B/shop | grep -q "Alle Produkte" && echo "ok: Shop-Seite rendert"
 
+          # Update wie beim Laden: ZIP + Helfer erneut hochladen, Helfer im Browser öffnen. Daten müssen bleiben.
+          ENV_BEFORE=$(sudo md5sum /var/www/shop/.env | cut -d' ' -f1)
+          sudo cp dist/mochi-cards-webspace.zip dist/mochi-setup.php /var/www/shop/
+          sudo chown www-data:www-data /var/www/shop/mochi-cards-webspace.zip /var/www/shop/mochi-setup.php
+          NEXT=0
+          for n in $(seq 1 60); do
+            curl -s "$B/mochi-setup.php?i=$NEXT" -o /tmp/update.html
+            if grep -q '<!-- done -->' /tmp/update.html; then break; fi
+            NEXT=$(grep -o '<!-- next:[0-9]*' /tmp/update.html | grep -o '[0-9]*$' || true)
+            if [ -z "$NEXT" ]; then echo "FEHLER: Update-Helfer bricht ab:"; sed 's/<[^>]*>/ /g' /tmp/update.html | tr -s ' \n' | head -c 800; exit 1; fi
+          done
+          grep -q 'Update eingespielt' /tmp/update.html || { echo "FEHLER: Update wurde nicht erkannt"; sed 's/<[^>]*>/ /g' /tmp/update.html | tr -s ' \n' | head -c 800; exit 1; }
+          [ "$ENV_BEFORE" = "$(sudo md5sum /var/www/shop/.env | cut -d' ' -f1)" ] || { echo "FEHLER: .env wurde beim Update verändert"; exit 1; }
+          sudo test -s /var/www/shop/database/database.sqlite || { echo "FEHLER: Datenbank fehlt nach Update"; exit 1; }
+          expect "Nach Update: Startseite" "$(code $B/)" 200
+          expect "Nach Update: Admin-Login" "$(code $B/admin/login)" 200
+          expect "Nach Update: Assistent bleibt gesperrt" "$(code $B/install.php)" 403
+          echo "ok: Update über den Helfer, Daten erhalten"
+
       - name: Als Release veröffentlichen (nur main)
         if: github.ref == 'refs/heads/main'
         env:

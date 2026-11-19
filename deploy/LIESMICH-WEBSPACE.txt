@@ -16,6 +16,14 @@ INSTALLIEREN (ca. 5 Minuten) – DER EINFACHE WEG
 Danach: https://mein-shop.de/admin öffnen und anmelden. Auf der Startseite des Admin-Bereichs
 steht die Liste "Erste Schritte" – einfach von oben nach unten abarbeiten.
 
+BEI ALL-INKL (KAS) VORHER EINSTELLEN
+------------------------------------
+- Tarif mit SSL-Zertifikaten nehmen (ab "PrivatPlus").
+- KAS -> Domain -> bearbeiten: PHP-Version 8.3 oder neuer wählen.
+- KAS -> Domain -> SSL-Schutz: Let's-Encrypt-Zertifikat aktivieren, "SSL erzwingen" einschalten.
+- Der Ordner, auf den die Domain zeigt, ist der Ordner für die zwei Dateien oben.
+  (NICHT auf einen Unterordner "public" umstellen – das erledigt der Shop selbst.)
+
 UPDATE EINSPIELEN
 -----------------
 Genau wie oben: die neue "mochi-cards-webspace.zip" und "mochi-setup.php" hochladen und

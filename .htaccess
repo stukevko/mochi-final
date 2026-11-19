@@ -4,6 +4,8 @@
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
+    # Der Hochlade-Helfer liegt (nur während eines Updates) direkt im Hauptordner.
+    RewriteCond %{REQUEST_URI} !^/mochi-setup\.php$
     RewriteCond %{REQUEST_URI} !^/public/
     RewriteRule ^(.*)$ public/$1 [L]
 </IfModule>

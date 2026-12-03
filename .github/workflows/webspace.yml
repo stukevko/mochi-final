@@ -33,12 +33,15 @@ jobs:
           composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
           mkdir -p dist/mochi-cards
           rsync -a ./ dist/mochi-cards/ \
-            --exclude .git --exclude .github --exclude node_modules --exclude tests --exclude dist \
-            --exclude '.env' --exclude '.env.*' --exclude Dockerfile --exclude docker-compose.yml --exclude .dockerignore \
-            --exclude phpunit.xml --exclude '*.code-workspace' --exclude 'README_ADMIN_KUNDE.pdf' \
-            --exclude 'database/*.sqlite' --exclude 'storage/logs/*.log' --exclude public/hot --exclude public/storage \
-            --exclude 'storage/framework/views/*.php' --exclude 'storage/framework/cache/data/*' --exclude 'storage/framework/sessions/*' \
-            --exclude 'storage/app/installed.lock' --exclude 'storage/app/schema-version'
+            --exclude /.git --exclude /.github --exclude /node_modules --exclude /tests --exclude /dist \
+            --exclude '/.env' --exclude '/.env.*' --exclude /Dockerfile --exclude /docker-compose.yml --exclude /.dockerignore \
+            --exclude /phpunit.xml --exclude '/*.code-workspace' --exclude '/README_ADMIN_KUNDE.pdf' \
+            --exclude '/database/*.sqlite' --exclude '/storage/logs/*.log' --exclude /public/hot --exclude /public/storage \
+            --exclude '/storage/framework/views/*.php' --exclude '/storage/framework/cache/data/*' --exclude '/storage/framework/sessions/*' \
+            --exclude '/storage/app/installed.lock' --exclude '/storage/app/schema-version' --exclude '/storage/app/https-seen'
+          # Wichtig: Ausschlüsse nur im Hauptordner (führendes /). Sonst fehlt z. B. vendor/livewire/livewire/dist
+          # und im Admin lädt kein JavaScript – die Anmeldung geht dann nicht.
+          test -f dist/mochi-cards/vendor/livewire/livewire/dist/livewire.min.js
           cp deploy/LIESMICH-WEBSPACE.txt dist/mochi-cards/LIESMICH.txt
           # Zusätzliche Sperre für interne Ordner (falls ein Hoster die Haupt-.htaccess anders auswertet)
           for d in app bootstrap config database deploy lang resources routes storage vendor; do
@@ -114,6 +117,16 @@ jobs:
           done
           # Anmeldung im Admin funktioniert (Sitzung, Datenbank, Schreibrechte)
           curl -s $B/shop | grep -q "Alle Produkte" && echo "ok: Shop-Seite rendert"
+
+          # Jedes Skript und jedes Stylesheet der Admin-Anmeldung und des Shops muss wirklich ausgeliefert werden.
+          for PAGE in /admin/login /shop /checkout; do
+            for U in $(curl -s "$B$PAGE" | grep -oE '(src|href)="[^"]+\.(js|css)(\?[^"]*)?"' | sed -E 's/^(src|href)="//; s/"$//; s/&amp;/\&/g' | sort -u); do
+              case "$U" in http*) U="/$(echo "$U" | cut -d/ -f4-)";; esac
+              C=$(curl -s -o /dev/null -w '%{http_code}' "$B$U")
+              if [ "$C" != "200" ]; then echo "FEHLER: $PAGE lädt $U nicht ($C)"; exit 1; fi
+            done
+          done
+          echo "ok: alle Skripte und Stylesheets von Admin-Anmeldung, Shop und Kasse laden"
 
           # Update wie beim Laden: ZIP + Helfer erneut hochladen, Helfer im Browser öffnen. Daten müssen bleiben.
           ENV_BEFORE=$(sudo md5sum /var/www/shop/.env | cut -d' ' -f1)
